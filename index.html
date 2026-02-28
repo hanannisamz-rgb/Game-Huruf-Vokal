@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Permainan Tangkap Huruf Vokal</title>
+    <style>
+        /* Gaya Asas & Pembuangan Margin */
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: linear-gradient(to bottom, #87CEFA, #E0FFFF); /* Latar belakang langit ceria */
+            font-family: 'Comic Sans MS', 'Chalkboard SE', 'Marker Felt', sans-serif;
+            touch-action: none; /* Mengelakkan skrin daripada scroll ketika disentuh */
+            user-select: none;
+        }
+
+        /* Latar Belakang Kartun */
+        .scenery {
+            position: absolute;
+            z-index: 10;
+            pointer-events: none;
+            user-select: none;
+        }
+        .cloud {
+            font-size: 100px;
+            opacity: 0.8;
+            animation: float 25s linear infinite;
+        }
+        .cloud.fast { animation-duration: 18s; font-size: 70px; }
+        .cloud.slow { animation-duration: 35s; font-size: 120px; }
+        .sun {
+            font-size: 120px;
+            top: 20px;
+            right: 20px;
+            animation: pulse 3s infinite alternate;
+        }
+        .tree {
+            bottom: 0;
+            font-size: 150px;
+            z-index: 5;
+        }
+        .butterfly {
+            position: absolute;
+            font-size: 40px;
+            animation: flutter 12s ease-in-out infinite;
+            z-index: 12;
+            pointer-events: none;
+        }
+        
+        @keyframes float {
+            0% { transform: translateX(-150px); }
+            100% { transform: translateX(calc(100vw + 150px)); }
+        }
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            100% { transform: scale(1.1); }
+        }
+        @keyframes flutter {
+            0% { transform: translate(-50px, 300px) rotate(10deg) scaleX(-1); }
+            25% { transform: translate(30vw, 150px) rotate(-5deg) scaleX(-1); }
+            50% { transform: translate(60vw, 250px) rotate(10deg) scaleX(-1); }
+            75% { transform: translate(90vw, 100px) rotate(-5deg) scaleX(-1); }
+            100% { transform: translate(110vw, 200px) rotate(10deg) scaleX(-1); }
+        }
+
+        /* Penjejak Vokal (Vowel Tracker) */
+        #vowel-tracker {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background-color: #FFF;
+            padding: 10px 25px;
+            border-radius: 30px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+            font-size: 28px;
+            font-weight: bold;
+            z-index: 100;
+            border: 4px solid #FFD700;
+            display: flex;
+            gap: 10px;
+        }
+        .vowel-slot { 
+            color: #DDD; 
+            transition: all 0.3s ease; 
+        }
+        .vowel-slot.collected { 
+            color: #FF4500; 
+            text-shadow: 2px 2px 0px #FFD700; 
+            transform: scale(1.3); 
+        }
+
+        /* Butang Kawalan Muzik */
+        #music-btn {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background-color: #FF69B4;
+            color: white;
+            border: 3px solid #FFF;
+            padding: 10px 15px;
+            font-size: 24px;
+            border-radius: 50%;
+            cursor: pointer;
+            z-index: 200;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+            transition: transform 0.2s;
+        }
+        #music-btn:active { transform: scale(0.9); }
+
+        /* Modal Arahan & Game Over */
+        .modal-overlay {
+            display: flex;
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.6);
+            z-index: 300;
+            justify-content: center;
+            align-items: center;
+        }
+        .modal-content {
+            background: #FFF;
+            padding: 30px 40px;
+            border-radius: 20px;
+            text-align: center;
+            border: 5px dashed #FF69B4;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+            font-size: 24px;
+            color: #333;
+        }
+        .modal-btn {
+            background-color: #32CD32;
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            font-size: 24px;
+            font-family: inherit;
+            border-radius: 30px;
+            cursor: pointer;
+            margin-top: 20px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+            transition: transform 0.1s;
+        }
+        .modal-btn:active { transform: translateY(4px); }
+
+        /* Bakul Pemain */
+        #basket {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 100px; /* Saiz bakul dibesarkan */
+            z-index: 150; /* Z-index tinggi supaya sentiasa di hadapan */
+            transition: transform 0.1s ease-out;
+            will-change: left, transform;
+        }
+
+        /* Animasi Bakul Melompat */
+        .jump { animation: jumpAnimation 0.3s ease; }
+        @keyframes jumpAnimation {
+            0% { transform: translateX(-50%) translateY(0) scale(1); }
+            50% { transform: translateX(-50%) translateY(-30px) scale(1.1); }
+            100% { transform: translateX(-50%) translateY(0) scale(1); }
+        }
+
+        /* Gaya untuk Huruf-Huruf yang Jatuh */
+        .letter {
+            position: absolute;
+            top: -80px;
+            width: 70px;
+            height: 70px;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 40px;
+            font-weight: bold;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+            z-index: 40;
+        }
+
+        /* Vokal: Berwarna-warni dan terang */
+        .vowel {
+            background-color: #FFD700;
+            color: #FF4500;
+            border: 4px solid #FFA500;
+            text-shadow: 1px 1px 0px #FFF;
+        }
+
+        /* Konsonan: Warna lebih pudar / tenang */
+        .consonant {
+            background-color: #E6E6FA;
+            color: #9370DB;
+            border: 4px solid #D8BFD8;
+            opacity: 0.85;
+        }
+
+        /* Animasi Kartun Popup (Ayam, Epal, dll) */
+        .cartoon-popup {
+            position: absolute;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            pointer-events: none;
+            z-index: 160;
+            animation: floatUpAndFade 1.5s ease-out forwards;
+        }
+        .cartoon-emoji { font-size: 60px; filter: drop-shadow(2px 4px 6px rgba(0,0,0,0.3)); }
+        .cartoon-text {
+            background: white;
+            color: #FF1493;
+            padding: 2px 10px;
+            border-radius: 10px;
+            font-size: 20px;
+            font-weight: bold;
+            border: 2px solid #FF69B4;
+            margin-top: -10px;
+        }
+
+        @keyframes floatUpAndFade {
+            0% { transform: translateY(0) scale(0.5); opacity: 0; }
+            20% { transform: translateY(-30px) scale(1.2); opacity: 1; }
+            80% { transform: translateY(-80px) scale(1); opacity: 1; }
+            100% { transform: translateY(-120px) scale(1); opacity: 0; }
+        }
+
+    </style>
+</head>
+<body>
+
+    <!-- Butang Kawalan Muzik -->
+    <button id="music-btn">🎵</button>
+
+    <!-- Penjejak Vokal -->
+    <div id="vowel-tracker">
+        <span id="track-A" class="vowel-slot">A</span>
+        <span id="track-E" class="vowel-slot">E</span>
+        <span id="track-I" class="vowel-slot">I</span>
+        <span id="track-O" class="vowel-slot">O</span>
+        <span id="track-U" class="vowel-slot">U</span>
+    </div>
+
+    <!-- Latar Belakang Kartun -->
+    <div class="scenery sun">☀️</div>
+    <div class="scenery cloud" style="top: 10%; left: -10%;">☁️</div>
+    <div class="scenery cloud fast" style="top: 30%; left: 40%;">☁️</div>
+    <div class="scenery cloud slow" style="top: 50%; left: 10%;">☁️</div>
+    
+    <div class="scenery tree" style="left: 5vw;">🌳</div>
+    <div class="scenery tree" style="right: 10vw; font-size: 180px;">🌲</div>
+    <div class="scenery tree" style="left: 40vw; bottom: -20px; font-size: 120px;">🌳</div>
+
+    <div class="scenery butterfly">🦋</div>
+    <div class="scenery butterfly" style="animation-duration: 18s; animation-delay: 4s; font-size: 30px;">🦋</div>
+
+    <!-- Arahan Permulaan -->
+    <div id="instructions" class="modal-overlay">
+        <div class="modal-content">
+            <h1 style="color: #FF69B4; margin-top: 0; font-size: 40px;">Tangkap huruf vokal</h1>
+            <button id="start-btn" class="modal-btn">Mula Main!</button>
+        </div>
+    </div>
+
+    <!-- Modal Game Over -->
+    <div id="game-over-modal" class="modal-overlay" style="display: none; border-color: #32CD32;">
+        <div class="modal-content">
+            <h1 style="color: #32CD32; margin-top:0; font-size: 40px;">Tahniah! 🎉</h1>
+            <p>Kamu berjaya tangkap semua huruf vokal!</p>
+            <button id="restart-btn" class="modal-btn">Main Semula</button>
+        </div>
+    </div>
+
+    <!-- Pemain (Bakul) -->
+    <div id="basket">🧺</div>
+
+    <!-- Muzik Latar Belakang menggunakan Web Audio API (Tiada lagi tag audio) -->
+
+    <script>
+        // --- TETAPAN PERMAINAN ---
+        const basketEl = document.getElementById('basket');
+        const instructionsEl = document.getElementById('instructions');
+        const startBtn = document.getElementById('start-btn');
+        const musicBtn = document.getElementById('music-btn');
+        
+        const gameOverModal = document.getElementById('game-over-modal');
+        const restartBtn = document.getElementById('restart-btn');
+
+        let gameActive = false;
+        let isMusicWanted = true;
+        let collectedVowels = new Set();
+        
+        // Pembolehubah Posisi Bakul
+        let basketX = window.innerWidth / 2;
+        let basketSpeed = 10;
+        let moveLeft = false;
+        let moveRight = false;
+        const basketWidth = 100;
+
+        // Pembolehubah Huruf
+        const vowels = ['A', 'E', 'I', 'O', 'U'];
+        const consonants = ['B','C','D','F','G','H','J','K','L','M','N','P','Q','R','S','T','V','W','X','Y','Z'];
+        let activeLetters = []; 
+        
+        let lastTime = 0;
+        let letterSpawnTimer = 0;
+        let spawnInterval = 900; // Huruf keluar lebih laju
+        let fallSpeed = 5; // Kelajuan jatuh lebih laju
+
+        // --- WEB AUDIO API (ENJIN MUZIK ARKED 8-BIT) ---
+        let audioCtx;
+        let masterGain;
+        let melodyPlaying = false;
+        let currentStep = 0;
+        let nextNoteTime = 0;
+
+        const bpm = 130;
+        const stepDuration = (60 / bpm) / 2; // 8th notes for a fast, bouncy feel
+
+        // Frequencies for a retro C-minor pentatonic arcade melody
+        const G4 = 392.00, Bb4 = 466.16;
+        const C5 = 523.25, Eb5 = 622.25, F5 = 698.46, G5 = 783.99, Bb5 = 932.33, C6 = 1046.50;
+
+        // 16-step sequencer pattern
+        const arcadeSequence = [
+            { note: C5,  kick: true },
+            { note: G5,  kick: false },
+            { note: C6,  kick: true },
+            { note: G5,  kick: false },
+            { note: Eb5, kick: true },
+            { note: F5,  kick: false },
+            { note: G5,  kick: true },
+            { note: C6,  kick: false },
+            { note: Bb5, kick: true },
+            { note: G5,  kick: false },
+            { note: F5,  kick: true },
+            { note: Eb5, kick: false },
+            { note: C5,  kick: true },
+            { note: null,kick: false }, // Rest note
+            { note: G4,  kick: true },
+            { note: Bb4, kick: false }
+        ];
+
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                masterGain = audioCtx.createGain();
+                masterGain.connect(audioCtx.destination);
+                // Keep volume slightly low (0.08) so the square wave doesn't overpower the voice over
+                masterGain.gain.value = isMusicWanted ? 0.08 : 0; 
+            }
+        }
+
+        function playArcadeNote(frequency, duration, startTime) {
+            if (!frequency) return;
+            const osc = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+
+            osc.type = 'square'; // Classic 8-bit retro sound
+            osc.frequency.value = frequency;
+
+            // Staccato envelope (creates short, bouncy, separated notes)
+            gainNode.gain.setValueAtTime(0, startTime);
+            gainNode.gain.linearRampToValueAtTime(0.8, startTime + 0.02);
+            gainNode.gain.setValueAtTime(0.8, startTime + duration * 0.5);
+            gainNode.gain.linearRampToValueAtTime(0, startTime + duration * 0.8);
+
+            osc.connect(gainNode);
+            gainNode.connect(masterGain);
+
+            osc.start(startTime);
+            osc.stop(startTime + duration);
+        }
+
+        function playKick(startTime) {
+            const osc = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+
+            osc.type = 'triangle'; // Low frequency triangle for a thump
+            
+            // Pitch drops rapidly to simulate a drum hit
+            osc.frequency.setValueAtTime(150, startTime); 
+            osc.frequency.exponentialRampToValueAtTime(10, startTime + 0.15); 
+
+            // Volume drops rapidly
+            gainNode.gain.setValueAtTime(1, startTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, startTime + 0.15); 
+
+            osc.connect(gainNode);
+            gainNode.connect(masterGain);
+
+            osc.start(startTime);
+            osc.stop(startTime + 0.15);
+        }
+
+        function scheduler() {
+            // Schedule the notes slightly ahead of time for perfect timing without lag
+            while (nextNoteTime < audioCtx.currentTime + 0.1) {
+                const step = arcadeSequence[currentStep];
+                
+                if (step.note) playArcadeNote(step.note, stepDuration, nextNoteTime);
+                if (step.kick) playKick(nextNoteTime);
+                
+                nextNoteTime += stepDuration;
+                currentStep = (currentStep + 1) % arcadeSequence.length; // Loop infinitely
+            }
+            setTimeout(scheduler, 25);
+        }
+
+        function startMelody() {
+            if (!audioCtx) initAudio();
+            audioCtx.resume(); // Unlock browser audio
+            if (!melodyPlaying) {
+                melodyPlaying = true;
+                nextNoteTime = audioCtx.currentTime + 0.05;
+                scheduler(); // Start the sequence loop
+            }
+        }
+
+        // --- KARTUN & BUNYI ---
+        const cartoonMap = {
+            'A': { emoji: '🐔', word: 'Ayam' },
+            'E': [ { emoji: '🍎', word: 'Epal' }, { emoji: '👩', word: 'Emak' } ], 
+            'I': { emoji: '🐟', word: 'Ikan' },
+            'O': { emoji: '🍊', word: 'Oren' },
+            'U': { emoji: '🐍', word: 'Ular' }
+        };
+
+        // Paksa browser sedia untuk suara
+        window.speechSynthesis.getVoices();
+
+        function playPhonicSound(char, word) {
+            let textToSpeak = '';
+            
+            // Ejaan untuk paksa browser sebut fonik dengan betul
+            if (char === 'A') textToSpeak = 'a';
+            if (char === 'E' && word === 'Epal') textToSpeak = 'é'; // e taling
+            if (char === 'E' && word === 'Emak') textToSpeak = 'eu'; // e pepet
+            if (char === 'I') textToSpeak = 'i';
+            if (char === 'O') textToSpeak = 'o';
+            if (char === 'U') textToSpeak = 'u';
+
+            let utterance = new SpeechSynthesisUtterance(textToSpeak);
+            utterance.lang = 'id-ID'; 
+            
+            // Cari suara perempuan
+            let voices = window.speechSynthesis.getVoices();
+            let femaleVoice = voices.find(v => 
+                (v.lang.includes('id') || v.lang.includes('ms')) && 
+                (v.name.includes('Female') || v.name.includes('perempuan') || v.name.includes('Google'))
+            );
+            
+            if (femaleVoice) {
+                utterance.voice = femaleVoice;
+            }
+
+            utterance.rate = 0.5; // Perlahan dan jelas
+            utterance.pitch = 1.5; // Nada tinggi sikit untuk kanak-kanak
+            
+            // Batal suara tersangkut, mainkan terus!
+            window.speechSynthesis.cancel();
+            window.speechSynthesis.speak(utterance);
+        }
+
+        function showCartoonAnimation(char, x, y) {
+            const popupEl = document.createElement('div');
+            popupEl.classList.add('cartoon-popup');
+            
+            let data;
+            if (char === 'E') {
+                data = cartoonMap['E'][Math.floor(Math.random() * cartoonMap['E'].length)];
+            } else {
+                data = cartoonMap[char];
+            }
+
+            // Mainkan bunyi serentak dengan kartun keluar
+            playPhonicSound(char, data.word);
+
+            const emojiEl = document.createElement('div');
+            emojiEl.classList.add('cartoon-emoji');
+            emojiEl.textContent = data.emoji;
+
+            const textEl = document.createElement('div');
+            textEl.classList.add('cartoon-text');
+            textEl.textContent = data.word;
+
+            popupEl.appendChild(emojiEl);
+            popupEl.appendChild(textEl);
+            
+            popupEl.style.left = `${x}px`;
+            popupEl.style.top = `${y - 60}px`; 
+            document.body.appendChild(popupEl);
+
+            setTimeout(() => {
+                popupEl.remove();
+            }, 1500);
+        }
+
+        // --- KAWALAN PAPAN KEKUNCI ---
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowLeft' || e.key === 'a') moveLeft = true;
+            if (e.key === 'ArrowRight' || e.key === 'd') moveRight = true;
+        });
+        window.addEventListener('keyup', (e) => {
+            if (e.key === 'ArrowLeft' || e.key === 'a') moveLeft = false;
+            if (e.key === 'ArrowRight' || e.key === 'd') moveRight = false;
+        });
+
+        // --- KAWALAN SENTUHAN (TOUCH) ---
+        window.addEventListener('touchmove', (e) => {
+            if(!gameActive) return;
+            let touchX = e.touches[0].clientX;
+            basketX = touchX;
+            updateBasketPosition();
+        });
+
+        function updateBasketPosition() {
+            if (basketX < basketWidth / 2) basketX = basketWidth / 2;
+            if (basketX > window.innerWidth - basketWidth / 2) basketX = window.innerWidth - basketWidth / 2;
+            basketEl.style.left = `${basketX}px`;
+        }
+
+        // --- HASILKAN HURUF BARU ---
+        function spawnLetter() {
+            const letterEl = document.createElement('div');
+            letterEl.classList.add('letter');
+            
+            let isVowel = Math.random() < 0.4;
+            let randomChar = '';
+            
+            if (isVowel) {
+                randomChar = vowels[Math.floor(Math.random() * vowels.length)];
+                letterEl.classList.add('vowel');
+            } else {
+                randomChar = consonants[Math.floor(Math.random() * consonants.length)];
+                letterEl.classList.add('consonant');
+            }
+
+            letterEl.textContent = randomChar;
+            letterEl.dataset.char = randomChar;
+            letterEl.dataset.isVowel = isVowel;
+
+            let randomX = Math.random() * (window.innerWidth - 70);
+            letterEl.style.left = `${randomX}px`;
+            
+            let yPos = -80;
+            letterEl.style.top = `${yPos}px`;
+            
+            document.body.appendChild(letterEl);
+            
+            activeLetters.push({
+                element: letterEl,
+                y: yPos,
+                x: randomX,
+                isVowel: isVowel,
+                char: randomChar
+            });
+        }
+
+        function triggerBasketJump() {
+            basketEl.classList.remove('jump');
+            void basketEl.offsetWidth; 
+            basketEl.classList.add('jump');
+        }
+
+        function triggerGameOver() {
+            gameActive = false;
+            gameOverModal.style.display = 'flex';
+        }
+
+        // --- KAWALAN MUZIK BUKA/TUTUP ---
+        musicBtn.addEventListener('click', () => {
+            isMusicWanted = !isMusicWanted;
+            if (isMusicWanted) {
+                musicBtn.textContent = '🎵';
+                if (masterGain && audioCtx) {
+                    // Softly fade volume back up to 0.08
+                    masterGain.gain.setTargetAtTime(0.08, audioCtx.currentTime, 0.1);
+                    audioCtx.resume();
+                }
+            } else {
+                musicBtn.textContent = '🔇';
+                if (masterGain && audioCtx) {
+                    // Softly fade volume down to 0
+                    masterGain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.1);
+                }
+            }
+        });
+
+        // --- GELUNG PERMAINAN UTAMA (GAME LOOP) ---
+        function gameLoop(timestamp) {
+            if (!gameActive) return;
+
+            let deltaTime = timestamp - lastTime;
+            lastTime = timestamp;
+
+            if (moveLeft) basketX -= basketSpeed;
+            if (moveRight) basketX += basketSpeed;
+            updateBasketPosition();
+
+            letterSpawnTimer += deltaTime;
+            if (letterSpawnTimer >= spawnInterval) {
+                spawnLetter();
+                letterSpawnTimer = 0;
+            }
+
+            let basketRect = basketEl.getBoundingClientRect();
+            
+            for (let i = activeLetters.length - 1; i >= 0; i--) {
+                let letterData = activeLetters[i];
+                let el = letterData.element;
+
+                letterData.y += fallSpeed;
+                el.style.top = `${letterData.y}px`;
+
+                let letterRect = el.getBoundingClientRect();
+
+                if (letterData.y > window.innerHeight) {
+                    el.remove();
+                    activeLetters.splice(i, 1);
+                    continue; 
+                }
+
+                let isColliding = !(
+                    letterRect.bottom < basketRect.top + 30 || 
+                    letterRect.top > basketRect.bottom || 
+                    letterRect.right < basketRect.left + 15 || 
+                    letterRect.left > basketRect.right - 15
+                );
+
+                if (isColliding) {
+                    if (letterData.isVowel) {
+                        triggerBasketJump();
+                        showCartoonAnimation(letterData.char, basketRect.left + (basketRect.width/4), basketRect.top);
+                        
+                        if (!collectedVowels.has(letterData.char)) {
+                            collectedVowels.add(letterData.char);
+                            document.getElementById(`track-${letterData.char}`).classList.add('collected');
+                            
+                            if (collectedVowels.size === 5) {
+                                setTimeout(triggerGameOver, 1500); // Beri masa kartun habis sebelum game over
+                            }
+                        }
+                    }
+
+                    el.remove();
+                    activeLetters.splice(i, 1);
+                }
+            }
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        // --- BUTANG MULA ---
+        startBtn.addEventListener('click', () => {
+            instructionsEl.style.display = 'none';
+            
+            // Set muzik (Mulakan enjin Web Audio)
+            startMelody();
+
+            gameActive = true;
+            lastTime = performance.now();
+            requestAnimationFrame(gameLoop);
+        });
+
+        // --- BUTANG MAIN SEMULA ---
+        restartBtn.addEventListener('click', () => {
+            collectedVowels.clear();
+            document.querySelectorAll('.vowel-slot').forEach(el => el.classList.remove('collected'));
+            
+            activeLetters.forEach(item => item.element.remove());
+            activeLetters = [];
+            
+            gameOverModal.style.display = 'none';
+            gameActive = true;
+            lastTime = performance.now();
+            requestAnimationFrame(gameLoop);
+        });
+
+        // Setup awal
+        updateBasketPosition();
+        window.addEventListener('resize', updateBasketPosition);
+
+    </script>
+</body>
+</html>
